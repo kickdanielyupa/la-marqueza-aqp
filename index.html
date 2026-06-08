@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>La Marqueza AQP — Showroom Digital</title>
+  <meta name="description" content="Showroom digital de prendas únicas de segundo uso. Moda sostenible y economía circular en Arequipa." />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            fuchsia: { neon: '#FF2D8A', hot: '#FF0080', glow: '#FF69B4' },
+            marqueza: { black: '#0A0A0A', white: '#FAFAFA', gray: '#E5E5E5' }
+          },
+          fontFamily: {
+            display: ['"Bebas Neue"', 'Impact', 'sans-serif'],
+            body: ['"Inter"', 'system-ui', 'sans-serif'],
+          },
+          animation: {
+            'fade-in': 'fadeIn 0.4s ease-out',
+            'slide-up': 'slideUp 0.5s ease-out',
+            'scale-in': 'scaleIn 0.3s ease-out',
+          },
+          keyframes: {
+            fadeIn: { '0%': { opacity: '0' }, '100%': { opacity: '1' } },
+            slideUp: { '0%': { opacity: '0', transform: 'translateY(24px)' }, '100%': { opacity: '1', transform: 'translateY(0)' } },
+            scaleIn: { '0%': { opacity: '0', transform: 'scale(0.9)' }, '100%': { opacity: '1', transform: 'scale(1)' } },
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
+
+  <!-- React 18 + Babel + Lucide -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body { font-family: 'Inter', system-ui, sans-serif; background: #FAFAFA; color: #0A0A0A; -webkit-font-smoothing: antialiased; }
+    .font-display { font-family: 'Bebas Neue', Impact, sans-serif; }
+    .line-clamp-1 { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; }
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #FF2D8A; border-radius: 999px; }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.3} }
+    .live-dot { animation: blink 1.5s ease-in-out infinite; }
+    .sold-text { transform: rotate(-35deg); text-shadow: 0 4px 30px rgba(0,0,0,.5); }
+    .glass { background: rgba(255,255,255,.7); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+    .switch { position:relative; width:44px; height:24px; }
+    .switch input { opacity:0; width:0; height:0; }
+    .switch .slider { position:absolute; cursor:pointer; inset:0; background:#ccc; transition:.3s; border-radius:999px; }
+    .switch .slider:before { position:absolute; content:""; height:18px; width:18px; left:3px; bottom:3px; background:white; transition:.3s; border-radius:50%; }
+    .switch input:checked+.slider { background:#FF2D8A; }
+    .switch input:checked+.slider:before { transform:translateX(20px); }
+    .qr-placeholder { background: repeating-conic-gradient(#0A0A0A 0% 25%, #FAFAFA 0% 50%) 50%/12px 12px; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+    input[type=number] { -moz-appearance: textfield; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useMemo, useCallback, useEffect, useRef } = React;
+
+    // ─── ICON ──────────────────────────────────────────────────
+    function Icon({ name, size = 20, className = "", strokeWidth = 2 }) {
+      const ref = useRef(null);
+      useEffect(() => {
+        if (ref.current) {
+          ref.current.innerHTML = '';
+          const icon = lucide.createElement(lucide.icons[name]);
+          if (icon) {
+            icon.setAttribute('width', size);
+            icon.setAttribute('height', size);
+            icon.setAttribute('stroke-width', strokeWidth);
+            if (className) className.split(' ').forEach(c => c && icon.classList.add(c));
+            ref.current.appendChild(icon);
+          }
+        }
+      }, [name, size, className, strokeWidth]);
+      return <span ref={ref} className={`inline-flex items-center justify-center ${className}`} />;
+    }
+
+    // ─── INITIAL DATA (con precioCompra) ───────────────────────
+    const INITIAL_PRODUCTS = [
+      { id:'MQ01', nombre:'Blusa Floral Vintage', talla:'M', color:'Rosa', categoria:'Blusas', precioCompra:12, precio:35, estado:'Disponible', imagen:'https://images.unsplash.com/photo-1564257631407-4deb1f99d992?w=600&auto=format&fit=crop&q=80' },
+      { id:'MQ02', nombre:'Jean Mom Fit Celeste', talla:'28', color:'Azul', categoria:'Jeans', precioCompra:20, precio:55, estado:'Disponible', imagen:'https://images.unsplash.com/photo-1541099649105-f69ad21f3246?w=600&auto=format&fit=crop&q=80' },
+      { id:'MQ03', nombre:'Vestido Casual Elegante', talla:'S', color:'Negro', categoria:'Vestidos', precioCompra:25, precio:60, estado:'Vendida', imagen:'https://images.unsplash.com/photo-1595777457583-95e059d581b8?w=600&auto=format&fit=crop&q=80' },
+      { id:'MQ04', nombre:'Top Crop Ribbed Beige', talla:'S', color:'Beige', categoria:'Blusas', precioCompra:8, precio:25, estado:'Disponible', imagen:'https://images.unsplash.com/photo-1562157873-818bc0726f68?w=600&auto=format&fit=crop&q=80' },
+      { id:'MQ05', nombre:'Jean Wide Leg Oscuro', talla:'26', color:'Azul Oscuro', categoria:'Jeans', precioCompra:22, precio:65, estado:'Disponible', imagen:'https://images.unsplash.com/photo-1604176354204-9268737828e4?w=600&auto=format&fit=crop&q=80' },
+      { id:'MQ06', nombre:'Vestido Midi Satinado', talla:'M', color:'Verde', categoria:'Vestidos', precioCompra:30, precio:75, estado:'Disponible', imagen:'https://images.unsplash.com/photo-1496747611176-843222e1e57c?w=600&auto=format&fit=crop&q=80' },
+    ];
+
+    const DEFAULT_IMAGES = {
+      'Blusas': 'https://images.unsplash.com/photo-1564257631407-4deb1f99d992?w=600&auto=format&fit=crop&q=80',
+      'Jeans':  'https://images.unsplash.com/photo-1541099649105-f69ad21f3246?w=600&auto=format&fit=crop&q=80',
+      'Vestidos':'https://images.unsplash.com/photo-1595777457583-95e059d581b8?w=600&auto=format&fit=crop&q=80',
+    };
+
+    // ─── TOAST NOTIFICATION ────────────────────────────────────
+    function Toast({ msg, type, onClose }) {
+      useEffect(() => { const t = setTimeout(onClose, 3000); return () => clearTimeout(t); }, []);
+      const bg = type === 'success' ? 'bg-emerald-500' : type === 'error' ? 'bg-red-500' : 'bg-marqueza-black';
+      return (
+        <div className={`fixed top-20 left-1/2 -translate-x-1/2 z-[60] animate-slide-up ${bg} text-white px-5 py-3 rounded-2xl shadow-2xl text-xs font-bold tracking-wider flex items-center gap-2`}>
+          <Icon name={type==='success'?'CheckCircle':'AlertTriangle'} size={16} />
+          {msg}
+        </div>
+      );
+    }
+
+    // ─── WHATSAPP MODAL ────────────────────────────────────────
+    function WhatsAppModal({ product, onClose }) {
+      if (!product) return null;
+      const msg = `¡Hola! 💕 Quiero separar la prenda única "${product.nombre}" — Código: ${product.id} — Talla: ${product.talla} — Color: ${product.color} — Precio: S/. ${product.precio.toFixed(2)}. ¿Me pasas los datos para el Yape? 🙏`;
+      return (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4" onClick={onClose}>
+          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
+          <div className="relative w-full sm:max-w-md bg-white sm:rounded-3xl rounded-t-3xl shadow-2xl animate-slide-up overflow-hidden" onClick={e=>e.stopPropagation()}>
+            <div className="bg-gradient-to-r from-[#25D366] to-[#128C7E] px-6 py-5 text-white">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center"><Icon name="MessageCircle" size={22}/></div>
+                  <div><p className="font-bold text-sm tracking-wide">SEPARAR POR WHATSAPP</p><p className="text-xs text-white/80">La Marqueza AQP</p></div>
+                </div>
+                <button onClick={onClose} className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center hover:bg-white/30 transition"><Icon name="X" size={16}/></button>
+              </div>
+            </div>
+            <div className="px-6 py-5 space-y-5">
+              <div className="flex gap-4 bg-gray-50 rounded-2xl p-3 border border-gray-100">
+                <img src={product.imagen} alt={product.nombre} className="w-16 h-20 rounded-xl object-cover"/>
+                <div className="flex-1 min-w-0">
+                  <p className="font-extrabold text-sm text-gray-900 line-clamp-1">{product.nombre}</p>
+                  <p className="text-xs text-gray-500 mt-0.5">Código: {product.id} · Talla: {product.talla}</p>
+                  <p className="font-display text-2xl text-fuchsia-neon mt-1">S/. {product.precio.toFixed(2)}</p>
+                </div>
+              </div>
+              <div>
+                <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-2">Mensaje que se enviará:</p>
+                <div className="bg-[#DCF8C6] rounded-2xl rounded-tl-sm p-4 text-xs text-gray-800 leading-relaxed shadow-sm border border-green-200">{msg}</div>
+              </div>
+              <div className="text-center">
+                <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-3">Escanea para pagar con Yape</p>
+                <div className="w-32 h-32 mx-auto rounded-2xl qr-placeholder border-4 border-fuchsia-neon/20 shadow-lg shadow-fuchsia-neon/10"/>
+                <p className="text-[10px] text-gray-400 mt-2">QR de ejemplo · Simulación</p>
+              </div>
+              <button onClick={()=>{alert('✅ ¡Mensaje copiado! En producción, esto abriría WhatsApp.');onClose();}} className="w-full py-4 bg-[#25D366] hover:bg-[#20BD5A] text-white font-extrabold text-sm rounded-2xl transition-all active:scale-[0.97] shadow-lg shadow-green-500/20 flex items-center justify-center gap-2">
+                <Icon name="Send" size={18}/>ENVIAR MENSAJE A WHATSAPP
+              </button>
+            </div>
+            <div className="h-2 bg-gray-50"/>
+          </div>
+        </div>
+      );
+    }
+
+    // ─── CONFIRM MODAL ─────────────────────────────────────────
+    function ConfirmModal({ title, message, onConfirm, onCancel }) {
+      return (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" onClick={onCancel}>
+          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm"/>
+          <div className="relative bg-white rounded-3xl p-6 max-w-sm w-full shadow-2xl animate-scale-in" onClick={e=>e.stopPropagation()}>
+            <div className="w-12 h-12 mx-auto mb-4 rounded-full bg-red-50 flex items-center justify-center"><Icon name="Trash2" size={22} className="text-red-500"/></div>
+            <h3 className="font-extrabold text-center text-gray-900">{title}</h3>
+            <p className="text-sm text-gray-500 text-center mt-2">{message}</p>
+            <div className="flex gap-3 mt-6">
+              <button onClick={onCancel} className="flex-1 py-3 bg-gray-100 text-gray-600 font-bold text-xs rounded-xl hover:bg-gray-200 transition tracking-wider">CANCELAR</button>
+              <button onClick={onConfirm} className="flex-1 py-3 bg-red-500 text-white font-bold text-xs rounded-xl hover:bg-red-600 transition tracking-wider">ELIMINAR</button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // ─── ADD PRODUCT MODAL ─────────────────────────────────────
+    function AddProductModal({ onAdd, onClose, nextId }) {
+      const [form, setForm] = useState({ nombre:'', talla:'M', color:'', categoria:'Blusas', precioCompra:'', precio:'', imagen:'' });
+      const set = (k,v) => setForm(prev=>({...prev,[k]:v}));
+      const categorias = ['Blusas','Jeans','Vestidos'];
+      const tallas = ['XS','S','M','L','XL','26','28','30','32'];
+
+      const handleSubmit = (e) => {
+        e.preventDefault();
+        if (!form.nombre || !form.precio || !form.precioCompra || !form.color) return;
+        const newProduct = {
+          id: nextId,
+          nombre: form.nombre,
+          talla: form.talla,
+          color: form.color,
+          categoria: form.categoria,
+          precioCompra: parseFloat(form.precioCompra),
+          precio: parseFloat(form.precio),
+          estado: 'Disponible',
+          imagen: form.imagen || DEFAULT_IMAGES[form.categoria] || DEFAULT_IMAGES['Blusas'],
+        };
+        onAdd(newProduct);
+      };
+
+      const inputClass = "w-full px-4 py-3 bg-gray-50 border-2 border-gray-100 rounded-xl text-sm font-medium text-gray-900 outline-none focus:border-fuchsia-neon/50 transition-colors placeholder-gray-400";
+      const labelClass = "block text-[10px] font-extrabold text-gray-400 uppercase tracking-[0.15em] mb-1.5";
+
+      return (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4" onClick={onClose}>
+          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm"/>
+          <div className="relative w-full sm:max-w-lg bg-white sm:rounded-3xl rounded-t-3xl shadow-2xl animate-slide-up overflow-hidden max-h-[90vh] overflow-y-auto" onClick={e=>e.stopPropagation()}>
+            {/* Header */}
+            <div className="sticky top-0 bg-marqueza-black px-6 py-5 text-white z-10">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-full bg-fuchsia-neon/20 flex items-center justify-center"><Icon name="Plus" size={22}/></div>
+                  <div><p className="font-bold text-sm tracking-wide">NUEVA PRENDA</p><p className="text-xs text-white/60">Código asignado: {nextId}</p></div>
+                </div>
+                <button onClick={onClose} className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center hover:bg-white/20 transition"><Icon name="X" size={16}/></button>
+              </div>
+            </div>
+
+            {/* Form */}
+            <form onSubmit={handleSubmit} className="px-6 py-6 space-y-4">
+              <div>
+                <label className={labelClass}>Nombre de la prenda *</label>
+                <input type="text" required value={form.nombre} onChange={e=>set('nombre',e.target.value)} placeholder="Ej: Blusa Floral Vintage" className={inputClass}/>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className={labelClass}>Categoría</label>
+                  <select value={form.categoria} onChange={e=>set('categoria',e.target.value)} className={inputClass + " appearance-none"}>
+                    {categorias.map(c=><option key={c} value={c}>{c}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className={labelClass}>Talla</label>
+                  <select value={form.talla} onChange={e=>set('talla',e.target.value)} className={inputClass + " appearance-none"}>
+                    {tallas.map(t=><option key={t} value={t}>{t}</option>)}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className={labelClass}>Color *</label>
+                <input type="text" required value={form.color} onChange={e=>set('color',e.target.value)} placeholder="Ej: Rosa, Negro, Azul..." className={inputClass}/>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className={labelClass}>💰 Precio Compra (Costo) *</label>
+                  <div className="relative">
+                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-sm font-bold text-gray-400">S/.</span>
+                    <input type="number" step="0.01" required value={form.precioCompra} onChange={e=>set('precioCompra',e.target.value)} placeholder="15.00" className={inputClass + " pl-12"}/>
+                  </div>
+                </div>
+                <div>
+                  <label className={labelClass}>🏷️ Precio Venta *</label>
+                  <div className="relative">
+                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-sm font-bold text-gray-400">S/.</span>
+                    <input type="number" step="0.01" required value={form.precio} onChange={e=>set('precio',e.target.value)} placeholder="45.00" className={inputClass + " pl-12"}/>
+                  </div>
+                </div>
+              </div>
+
+              {/* Utilidad preview */}
+              {form.precioCompra && form.precio && parseFloat(form.precio) > 0 && (
+                <div className="bg-emerald-50 border border-emerald-100 rounded-2xl p-4 flex items-center justify-between">
+                  <div>
+                    <p className="text-[10px] font-bold text-emerald-600 uppercase tracking-widest">UTILIDAD ESTIMADA</p>
+                    <p className="font-display text-2xl text-emerald-700 mt-0.5">S/. {(parseFloat(form.precio) - parseFloat(form.precioCompra)).toFixed(2)}</p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-[10px] font-bold text-emerald-600 uppercase tracking-widest">MARGEN</p>
+                    <p className="font-display text-2xl text-emerald-700 mt-0.5">{(((parseFloat(form.precio)-parseFloat(form.precioCompra))/parseFloat(form.precio))*100).toFixed(0)}%</p>
+                  </div>
+                </div>
+              )}
+
+              <div>
+                <label className={labelClass}>URL de la imagen (Opcional)</label>
+                <input type="url" value={form.imagen} onChange={e=>set('imagen',e.target.value)} placeholder="https://... (se usará una por defecto si no pones)" className={inputClass}/>
+              </div>
+
+              <button type="submit" className="w-full py-4 bg-fuchsia-neon hover:bg-fuchsia-hot text-white font-extrabold text-sm rounded-2xl transition-all active:scale-[0.97] shadow-lg shadow-fuchsia-neon/20 flex items-center justify-center gap-2 tracking-wider mt-2">
+                <Icon name="Plus" size={18}/> REGISTRAR PRENDA
+              </button>
+            </form>
+            <div className="h-2 bg-gray-50"/>
+          </div>
+        </div>
+      );
+    }
+
+    // ─── PRODUCT CARD ──────────────────────────────────────────
+    function ProductCard({ product, onWhatsApp }) {
+      const isSold = product.estado === 'Vendida';
+      return (
+        <div className={`group animate-fade-in relative flex flex-col overflow-hidden rounded-2xl border-2 transition-all duration-300 ${isSold?'border-gray-200 opacity-80':'border-transparent hover:border-fuchsia-neon/40 hover:shadow-xl hover:shadow-fuchsia-neon/5'} bg-white`}>
+          <div className="relative aspect-[3/4] w-full overflow-hidden bg-gray-100">
+            <img src={product.imagen} alt={product.nombre} loading="lazy" className={`h-full w-full object-cover object-center transition-transform duration-700 group-hover:scale-110 ${isSold?'grayscale brightness-50':''}`}/>
+            {isSold && (<div className="absolute inset-0 flex items-center justify-center bg-black/50"><span className="sold-text font-display text-5xl sm:text-6xl text-white/90 tracking-wider select-none">SOLD OUT</span></div>)}
+            <div className="absolute top-3 left-3 right-3 flex items-start justify-between">
+              <span className="bg-white/95 backdrop-blur-sm text-[10px] font-extrabold tracking-widest text-gray-900 px-3 py-1.5 rounded-full border border-gray-200 shadow-sm">{product.id}</span>
+              {!isSold && (<span className="bg-fuchsia-neon text-white text-[10px] font-bold px-3 py-1.5 rounded-full shadow-lg shadow-fuchsia-neon/30 flex items-center gap-1"><span className="w-1.5 h-1.5 bg-white rounded-full live-dot"/>LIVE</span>)}
+            </div>
+            <div className="absolute bottom-3 right-3"><span className="bg-marqueza-black text-white text-xs font-black px-3 py-1.5 rounded-full tracking-wider">{product.talla}</span></div>
+          </div>
+          <div className="flex flex-col flex-1 p-4">
+            <p className="text-[10px] font-bold text-gray-400 uppercase tracking-[0.15em]">{product.categoria} · {product.color}</p>
+            <h3 className="font-extrabold text-sm text-gray-900 mt-1 leading-tight line-clamp-1 group-hover:text-fuchsia-neon transition-colors">{product.nombre}</h3>
+            <div className="flex items-end justify-between mt-3 pt-3 border-t border-gray-100">
+              <p className="font-display text-3xl tracking-tight text-marqueza-black leading-none">S/. {product.precio.toFixed(2)}</p>
+            </div>
+            <div className="mt-4">
+              {isSold ? (
+                <div className="w-full py-3 bg-gray-100 text-gray-400 text-xs font-extrabold text-center rounded-xl tracking-widest">VENDIDA ✓</div>
+              ) : (
+                <button onClick={()=>onWhatsApp(product)} className="w-full py-3.5 bg-marqueza-black hover:bg-fuchsia-neon text-white text-xs font-extrabold rounded-xl transition-all duration-300 active:scale-[0.96] tracking-wider flex items-center justify-center gap-2 shadow-lg shadow-black/10 hover:shadow-fuchsia-neon/30">⚡ SEPARAR POR WHATSAPP</button>
+              )}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // ─── CLIENT VIEW ───────────────────────────────────────────
+    function ClientView({ products, onWhatsApp }) {
+      const [search, setSearch] = useState('');
+      const [catFilter, setCatFilter] = useState('Todas');
+      const [tallaFilter, setTallaFilter] = useState('Todas');
+      const categories = ['Todas','Blusas','Jeans','Vestidos'];
+      const tallas = ['Todas','S','M','L','26','28','30'];
+      const filtered = useMemo(() => products.filter(p => {
+        const s = !search || p.nombre.toLowerCase().includes(search.toLowerCase()) || p.id.toLowerCase().includes(search.toLowerCase());
+        const c = catFilter==='Todas' || p.categoria===catFilter;
+        const t = tallaFilter==='Todas' || p.talla===tallaFilter;
+        return s && c && t;
+      }), [products, search, catFilter, tallaFilter]);
+      const disponibles = products.filter(p=>p.estado==='Disponible').length;
+
+      return (
+        <div className="animate-fade-in">
+          {/* Hero */}
+          <section className="relative bg-marqueza-black text-white overflow-hidden">
+            <div className="absolute inset-0 opacity-[0.03]" style={{backgroundImage:'repeating-linear-gradient(0deg,transparent,transparent 49px,rgba(255,255,255,.1) 49px,rgba(255,255,255,.1) 50px),repeating-linear-gradient(90deg,transparent,transparent 49px,rgba(255,255,255,.1) 49px,rgba(255,255,255,.1) 50px)'}}/>
+            <div className="relative max-w-7xl mx-auto px-5 py-14 sm:py-20 text-center">
+              <div className="inline-flex items-center gap-2 bg-white/10 border border-white/10 rounded-full px-4 py-1.5 mb-6"><span className="w-2 h-2 bg-fuchsia-neon rounded-full live-dot"/><span className="text-[10px] font-bold tracking-[0.2em] text-white/80">{disponibles} PRENDAS EN VIVO</span></div>
+              <h2 className="font-display text-5xl sm:text-8xl tracking-tighter leading-[0.85] mb-5">REUTILIZAR<br/><span className="text-fuchsia-neon">ES EL NUEVO</span><br/>LUJO</h2>
+              <p className="text-sm sm:text-base text-white/50 max-w-md mx-auto leading-relaxed font-light">Prendas únicas seleccionadas a mano. Si la ves y te gusta, <span className="text-fuchsia-neon font-semibold">sepárala antes de que vuele.</span></p>
+              <div className="mt-8 flex items-center justify-center gap-3 text-white/30 text-[10px] font-bold tracking-[0.3em]"><span>MODA CIRCULAR</span><span>·</span><span>AREQUIPA</span><span>·</span><span>STOCK ÚNICO</span></div>
+            </div>
+          </section>
+          {/* Filters */}
+          <section className="sticky top-[68px] z-20 glass border-b border-gray-200/60">
+            <div className="max-w-7xl mx-auto px-5 py-4 space-y-3">
+              <div className="relative"><div className="absolute inset-y-0 left-4 flex items-center pointer-events-none"><Icon name="Search" size={16} className="text-gray-400"/></div><input type="text" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Buscar por nombre o código (ej: MQ01)..." className="w-full pl-11 pr-4 py-3 bg-white border-2 border-gray-100 rounded-2xl text-sm font-medium text-gray-900 placeholder-gray-400 outline-none focus:border-fuchsia-neon/50 transition-colors"/></div>
+              <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1 no-scrollbar">
+                {categories.map(cat=>(<button key={cat} onClick={()=>setCatFilter(cat)} className={`whitespace-nowrap px-4 py-2 rounded-full text-xs font-bold tracking-wider transition-all ${catFilter===cat?'bg-marqueza-black text-white':'bg-gray-100 text-gray-500 hover:bg-gray-200'}`}>{cat.toUpperCase()}</button>))}
+                <div className="w-px bg-gray-200 mx-1 self-stretch"/>
+                {tallas.map(t=>(<button key={t} onClick={()=>setTallaFilter(t)} className={`whitespace-nowrap px-3 py-2 rounded-full text-xs font-bold tracking-wider transition-all ${tallaFilter===t?'bg-fuchsia-neon text-white':'bg-gray-100 text-gray-500 hover:bg-gray-200'}`}>{t==='Todas'?'TALLA':t}</button>))}
+              </div>
+            </div>
+          </section>
+          {/* Grid */}
+          <section className="max-w-7xl mx-auto px-4 py-8">
+            <div className="flex items-center justify-between mb-6">
+              <p className="text-[10px] font-extrabold text-gray-400 uppercase tracking-[0.2em]">{filtered.length} {filtered.length===1?'PRENDA':'PRENDAS'}</p>
+              {(catFilter!=='Todas'||tallaFilter!=='Todas'||search)&&(<button onClick={()=>{setCatFilter('Todas');setTallaFilter('Todas');setSearch('');}} className="text-[10px] font-bold text-fuchsia-neon tracking-wider flex items-center gap-1 hover:underline"><Icon name="RotateCcw" size={12}/>LIMPIAR</button>)}
+            </div>
+            {filtered.length > 0 ? (
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">{filtered.map(p=><ProductCard key={p.id} product={p} onWhatsApp={onWhatsApp}/>)}</div>
+            ) : (
+              <div className="text-center py-20"><div className="w-16 h-16 mx-auto mb-4 rounded-full bg-gray-100 flex items-center justify-center"><Icon name="SearchX" size={28} className="text-gray-300"/></div><p className="font-display text-3xl text-gray-300 tracking-tight">NO HAY PRENDAS</p><p className="text-xs text-gray-400 mt-2">Prueba con otros filtros.</p></div>
+            )}
+          </section>
+        </div>
+      );
+    }
+
+    // ─── FINANCE REPORT ────────────────────────────────────────
+    function FinanceReport({ products }) {
+      const vendidas = products.filter(p=>p.estado==='Vendida');
+      const disponibles = products.filter(p=>p.estado==='Disponible');
+
+      const totalInvertido = products.reduce((s,p)=>s+p.precioCompra, 0);
+      const ingresoVentas = vendidas.reduce((s,p)=>s+p.precio, 0);
+      const costoVentas = vendidas.reduce((s,p)=>s+p.precioCompra, 0);
+      const utilidadRealizada = ingresoVentas - costoVentas;
+      const utilidadPotencial = disponibles.reduce((s,p)=>s+(p.precio-p.precioCompra), 0);
+      const margenPromedio = products.length > 0 ? products.reduce((s,p)=>s+((p.precio-p.precioCompra)/p.precio*100), 0) / products.length : 0;
+      const inventarioValor = disponibles.reduce((s,p)=>s+p.precio, 0);
+
+      return (
+        <div className="animate-fade-in space-y-6">
+          <div className="flex items-center gap-2 mb-2">
+            <Icon name="TrendingUp" size={20} className="text-fuchsia-neon"/>
+            <h3 className="font-extrabold text-sm tracking-wide">REPORTE FINANCIERO</h3>
+          </div>
+
+          {/* KPI Cards */}
+          <div className="grid grid-cols-2 gap-3">
+            <div className="bg-gradient-to-br from-fuchsia-neon to-fuchsia-hot rounded-2xl p-4 text-white">
+              <p className="text-[9px] font-bold tracking-[0.2em] opacity-80">INGRESO VENTAS</p>
+              <p className="font-display text-3xl mt-1">S/. {ingresoVentas.toFixed(2)}</p>
+              <p className="text-[10px] opacity-70 mt-1">{vendidas.length} prendas vendidas</p>
+            </div>
+            <div className="bg-emerald-500 rounded-2xl p-4 text-white">
+              <p className="text-[9px] font-bold tracking-[0.2em] opacity-80">UTILIDAD REALIZADA</p>
+              <p className="font-display text-3xl mt-1">S/. {utilidadRealizada.toFixed(2)}</p>
+              <p className="text-[10px] opacity-70 mt-1">Ganancia neta real</p>
+            </div>
+            <div className="bg-amber-500 rounded-2xl p-4 text-white">
+              <p className="text-[9px] font-bold tracking-[0.2em] opacity-80">UTILIDAD POTENCIAL</p>
+              <p className="font-display text-3xl mt-1">S/. {utilidadPotencial.toFixed(2)}</p>
+              <p className="text-[10px] opacity-70 mt-1">{disponibles.length} por vender</p>
+            </div>
+            <div className="bg-marqueza-black rounded-2xl p-4 text-white">
+              <p className="text-[9px] font-bold tracking-[0.2em] opacity-80">INVERSIÓN TOTAL</p>
+              <p className="font-display text-3xl mt-1">S/. {totalInvertido.toFixed(2)}</p>
+              <p className="text-[10px] opacity-70 mt-1">Costo de todas las prendas</p>
+            </div>
+          </div>
+
+          {/* Summary bar */}
+          <div className="bg-white rounded-2xl border-2 border-gray-100 p-5">
+            <div className="grid grid-cols-3 gap-4 text-center">
+              <div>
+                <p className="text-[9px] font-bold text-gray-400 tracking-[0.15em]">MARGEN PROM.</p>
+                <p className="font-display text-2xl text-marqueza-black mt-1">{margenPromedio.toFixed(0)}%</p>
+              </div>
+              <div>
+                <p className="text-[9px] font-bold text-gray-400 tracking-[0.15em]">VALOR INVENTARIO</p>
+                <p className="font-display text-2xl text-marqueza-black mt-1">S/. {inventarioValor.toFixed(0)}</p>
+              </div>
+              <div>
+                <p className="text-[9px] font-bold text-gray-400 tracking-[0.15em]">ROI</p>
+                <p className="font-display text-2xl text-emerald-600 mt-1">{costoVentas > 0 ? ((utilidadRealizada/costoVentas)*100).toFixed(0) : '0'}%</p>
+              </div>
+            </div>
+          </div>
+
+          {/* Per-product profit table */}
+          <div className="bg-white rounded-2xl border-2 border-gray-100 overflow-hidden">
+            <div className="px-5 py-3 border-b border-gray-100 flex items-center justify-between">
+              <h4 className="text-xs font-extrabold tracking-wider">UTILIDAD POR PRENDA</h4>
+              <span className="text-[9px] font-bold text-gray-400 tracking-wider">{products.length} ITEMS</span>
+            </div>
+            <div className="divide-y divide-gray-50">
+              {products.map(p => {
+                const utilidad = p.precio - p.precioCompra;
+                const margen = (utilidad / p.precio * 100);
+                const isSold = p.estado === 'Vendida';
+                return (
+                  <div key={p.id} className="flex items-center gap-3 px-5 py-3 hover:bg-gray-50/50 transition-colors">
+                    <div className="w-8 h-10 rounded-lg overflow-hidden bg-gray-100 flex-shrink-0">
+                      <img src={p.imagen} alt="" className={`w-full h-full object-cover ${isSold?'grayscale opacity-50':''}`}/>
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="font-bold text-xs text-gray-900 line-clamp-1">{p.nombre}</p>
+                      <div className="flex items-center gap-2 mt-0.5">
+                        <span className="text-[9px] text-gray-400">{p.id}</span>
+                        <span className={`text-[8px] font-extrabold px-1.5 py-0.5 rounded-full ${isSold?'bg-fuchsia-neon/10 text-fuchsia-neon':'bg-emerald-50 text-emerald-600'}`}>{isSold?'VENDIDA':'DISPONIBLE'}</span>
+                      </div>
+                    </div>
+                    <div className="text-right flex-shrink-0">
+                      <div className="flex items-center gap-3 text-[10px]">
+                        <div className="text-center">
+                          <p className="text-gray-400 font-bold">COSTO</p>
+                          <p className="font-bold text-gray-600">S/.{p.precioCompra.toFixed(0)}</p>
+                        </div>
+                        <div className="text-gray-300">→</div>
+                        <div className="text-center">
+                          <p className="text-gray-400 font-bold">VENTA</p>
+                          <p className="font-bold text-gray-900">S/.{p.precio.toFixed(0)}</p>
+                        </div>
+                        <div className="text-center min-w-[52px]">
+                          <p className="text-gray-400 font-bold">UTIL.</p>
+                          <p className={`font-extrabold ${utilidad>=0?'text-emerald-600':'text-red-500'}`}>+S/.{utilidad.toFixed(0)}</p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // ─── ADMIN VIEW ────────────────────────────────────────────
+    function AdminView({ products, onToggle, onAdd, onDelete, onReset }) {
+      const [adminTab, setAdminTab] = useState('inventario');
+      const [showAddModal, setShowAddModal] = useState(false);
+      const [deleteTarget, setDeleteTarget] = useState(null);
+      const total = products.length;
+      const disponibles = products.filter(p=>p.estado==='Disponible').length;
+      const vendidas = products.filter(p=>p.estado==='Vendida').length;
+      const nextId = 'MQ' + String(total + 1).padStart(2, '0');
+
+      const stats = [
+        { label:'TOTAL', value:total, icon:'Package', color:'bg-gray-900 text-white' },
+        { label:'DISPONIBLES', value:disponibles, icon:'Check', color:'bg-emerald-500 text-white' },
+        { label:'VENDIDAS', value:vendidas, icon:'ShoppingBag', color:'bg-fuchsia-neon text-white' },
+      ];
+
+      return (
+        <div className="animate-fade-in max-w-4xl mx-auto px-5 py-8">
+          {/* Header */}
+          <div className="mb-6 flex justify-between items-end">
+            <div>
+              <p className="text-[10px] font-bold text-fuchsia-neon uppercase tracking-[0.3em] mb-1">PANEL INTERNO</p>
+              <h2 className="font-display text-4xl sm:text-5xl tracking-tighter">CONTROL DE STOCK</h2>
+            </div>
+            <button onClick={onReset} className="px-3 py-1.5 border-2 border-gray-200 hover:border-red-500 hover:text-red-500 rounded-xl text-[10px] font-extrabold tracking-wider text-gray-400 transition-colors flex items-center gap-1.5">
+              <Icon name="RotateCcw" size={12}/> RESTAURAR DEMO
+            </button>
+          </div>
+
+          {/* Stats */}
+          <div className="grid grid-cols-3 gap-3 mb-6">
+            {stats.map(s=>(
+              <div key={s.label} className={`${s.color} rounded-2xl p-4 sm:p-5 text-center`}>
+                <div className="w-8 h-8 mx-auto mb-2 rounded-full bg-white/20 flex items-center justify-center"><Icon name={s.icon} size={16}/></div>
+                <p className="font-display text-3xl sm:text-4xl">{s.value}</p>
+                <p className="text-[9px] font-bold tracking-[0.2em] mt-1 opacity-70">{s.label}</p>
+              </div>
+            ))}
+          </div>
+
+          {/* Admin tabs */}
+          <div className="flex bg-gray-100 rounded-xl p-1 mb-6">
+            {[{id:'inventario',label:'INVENTARIO',icon:'Package'},{id:'finanzas',label:'FINANZAS',icon:'TrendingUp'}].map(tab=>(
+              <button key={tab.id} onClick={()=>setAdminTab(tab.id)} className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-lg text-xs font-bold tracking-wider transition-all ${adminTab===tab.id?'bg-white text-marqueza-black shadow-sm':'text-gray-400 hover:text-gray-600'}`}>
+                <Icon name={tab.icon} size={14}/>{tab.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Inventory Tab */}
+          {adminTab === 'inventario' && (
+            <div className="animate-fade-in">
+              {/* Add button */}
+              <button onClick={()=>setShowAddModal(true)} className="w-full mb-6 py-4 bg-fuchsia-neon hover:bg-fuchsia-hot text-white font-extrabold text-sm rounded-2xl transition-all active:scale-[0.97] shadow-lg shadow-fuchsia-neon/20 flex items-center justify-center gap-2 tracking-wider">
+                <Icon name="Plus" size={18}/> SUBIR NUEVA PRENDA
+              </button>
+
+              {/* Products Table */}
+              <div className="bg-white rounded-3xl border-2 border-gray-100 overflow-hidden shadow-sm">
+                <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
+                  <h3 className="font-extrabold text-sm tracking-wide">INVENTARIO EN VIVO</h3>
+                  <span className="text-[10px] font-bold text-gray-400 tracking-wider">{total} ITEMS</span>
+                </div>
+                <div className="divide-y divide-gray-50">
+                  {products.map(p => {
+                    const isSold = p.estado === 'Vendida';
+                    const utilidad = p.precio - p.precioCompra;
+                    return (
+                      <div key={p.id} className="flex items-center gap-3 px-5 py-4 hover:bg-gray-50/50 transition-colors">
+                        <div className="relative w-11 h-14 rounded-xl overflow-hidden flex-shrink-0 bg-gray-100">
+                          <img src={p.imagen} alt="" className={`w-full h-full object-cover ${isSold?'grayscale opacity-50':''}`}/>
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="text-[10px] font-bold text-gray-400 tracking-wider">{p.id}</span>
+                            <span className={`text-[9px] font-extrabold px-2 py-0.5 rounded-full tracking-wider ${isSold?'bg-gray-100 text-gray-400':'bg-emerald-50 text-emerald-600'}`}>{isSold?'VENDIDA':'DISPONIBLE'}</span>
+                          </div>
+                          <p className="font-bold text-sm text-gray-900 mt-0.5 line-clamp-1">{p.nombre}</p>
+                          <p className="text-xs text-gray-400 mt-0.5">Talla {p.talla} · S/.{p.precioCompra.toFixed(0)} → S/.{p.precio.toFixed(0)} · <span className={`font-bold ${utilidad>=0?'text-emerald-600':'text-red-500'}`}>+S/.{utilidad.toFixed(0)}</span></p>
+                        </div>
+                        <div className="flex items-center gap-3 flex-shrink-0">
+                          <label className="switch"><input type="checkbox" checked={p.estado==='Disponible'} onChange={()=>onToggle(p.id)}/><span className="slider"/></label>
+                          <button onClick={()=>setDeleteTarget(p)} className="w-8 h-8 rounded-lg bg-gray-50 hover:bg-red-50 flex items-center justify-center text-gray-300 hover:text-red-500 transition-colors"><Icon name="Trash2" size={14}/></button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+              <p className="text-center text-[10px] text-gray-300 mt-6 tracking-wider">LOS CAMBIOS SE REFLEJAN INSTANTÁNEAMENTE EN EL CATÁLOGO</p>
+            </div>
+          )}
+
+          {/* Finance Tab */}
+          {adminTab === 'finanzas' && <FinanceReport products={products} />}
+
+          {/* Modals */}
+          {showAddModal && <AddProductModal nextId={nextId} onAdd={(p)=>{onAdd(p);setShowAddModal(false);}} onClose={()=>setShowAddModal(false)}/>}
+          {deleteTarget && <ConfirmModal title="¿Eliminar prenda?" message={`"${deleteTarget.nombre}" (${deleteTarget.id}) se eliminará permanentemente del inventario.`} onConfirm={()=>{onDelete(deleteTarget.id);setDeleteTarget(null);}} onCancel={()=>setDeleteTarget(null)}/>}
+        </div>
+      );
+    }
+
+    // ─── MAIN APP ──────────────────────────────────────────────
+    function App() {
+      const [view, setView] = useState('client');
+      const [products, setProducts] = useState(() => {
+        const saved = localStorage.getItem('marqueza_products');
+        return saved ? JSON.parse(saved) : INITIAL_PRODUCTS;
+      });
+      const [modalProduct, setModalProduct] = useState(null);
+      const [toast, setToast] = useState(null);
+
+      useEffect(() => {
+        localStorage.setItem('marqueza_products', JSON.stringify(products));
+      }, [products]);
+
+      const showToast = (msg, type='success') => setToast({msg,type});
+
+      const toggleStock = useCallback((id) => {
+        setProducts(prev => prev.map(p => p.id===id ? {...p, estado:p.estado==='Disponible'?'Vendida':'Disponible'} : p));
+      }, []);
+
+      const addProduct = useCallback((product) => {
+        setProducts(prev => [product, ...prev]);
+        showToast(`"${product.nombre}" añadida al inventario ✨`);
+      }, []);
+
+      const deleteProduct = useCallback((id) => {
+        setProducts(prev => prev.filter(p => p.id !== id));
+        showToast('Prenda eliminada del inventario', 'error');
+      }, []);
+
+      const resetDatabase = useCallback(() => {
+        if (window.confirm('¿Seguro que deseas restaurar la base de datos de prueba a su estado original?')) {
+          setProducts(INITIAL_PRODUCTS);
+          showToast('Base de datos restaurada con éxito', 'success');
+        }
+      }, []);
+
+      return (
+        <div className="min-h-screen bg-marqueza-white">
+          {/* Header */}
+          <header className="sticky top-0 z-30 glass border-b-2 border-marqueza-black/5">
+            <div className="max-w-7xl mx-auto px-5 h-[68px] flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <h1 className="font-display text-2xl sm:text-3xl tracking-tight leading-none">LA MARQUEZA<span className="text-fuchsia-neon"> AQP</span></h1>
+                <span className="hidden sm:inline-flex items-center gap-1.5 bg-marqueza-black text-white text-[9px] font-bold tracking-[0.2em] px-3 py-1 rounded-full"><span className="w-1.5 h-1.5 bg-fuchsia-neon rounded-full live-dot"/>LIVE STOCK</span>
+              </div>
+              <div className="flex bg-gray-100 rounded-xl p-1">
+                <button onClick={()=>setView('client')} className={`flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-lg text-[10px] sm:text-xs font-bold tracking-wider transition-all ${view==='client'?'bg-white text-marqueza-black shadow-sm':'text-gray-400 hover:text-gray-600'}`}><Icon name="ShoppingBag" size={14}/><span className="hidden sm:inline">CATÁLOGO</span></button>
+                <button onClick={()=>setView('admin')} className={`flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-lg text-[10px] sm:text-xs font-bold tracking-wider transition-all ${view==='admin'?'bg-marqueza-black text-white shadow-sm':'text-gray-400 hover:text-gray-600'}`}><Icon name="Shield" size={14}/><span className="hidden sm:inline">ADMIN</span></button>
+              </div>
+            </div>
+          </header>
+
+          {/* Content */}
+          {view === 'client' ? (
+            <ClientView products={products} onWhatsApp={p=>setModalProduct(p)} />
+          ) : (
+            <AdminView products={products} onToggle={toggleStock} onAdd={addProduct} onDelete={deleteProduct} onReset={resetDatabase} />
+          )}
+
+          {/* Footer */}
+          <footer className="border-t-2 border-gray-100 mt-12">
+            <div className="max-w-7xl mx-auto px-5 py-8 text-center">
+              <p className="font-display text-xl tracking-tight text-gray-300">LA MARQUEZA AQP</p>
+              <p className="text-[10px] text-gray-300 mt-2 tracking-[0.2em]">MODA SOSTENIBLE · AREQUIPA · PRENDAS ÚNICAS</p>
+              <div className="flex items-center justify-center gap-4 mt-4">
+                <a href="#" className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center hover:bg-fuchsia-neon hover:text-white text-gray-400 transition-all"><Icon name="Instagram" size={14}/></a>
+                <a href="#" className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center hover:bg-[#25D366] hover:text-white text-gray-400 transition-all"><Icon name="MessageCircle" size={14}/></a>
+              </div>
+            </div>
+          </footer>
+
+          {/* Modals & Toast */}
+          {modalProduct && <WhatsAppModal product={modalProduct} onClose={()=>setModalProduct(null)}/>}
+          {toast && <Toast msg={toast.msg} type={toast.type} onClose={()=>setToast(null)}/>}
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
